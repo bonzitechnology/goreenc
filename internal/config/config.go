@@ -12,9 +12,9 @@ type Config struct {
 	Quality            int
 	Preset             string
 	Override           bool
-	UseAV1             bool // Use AV1 instead of HEVC
-	Target             string // Playback target: "" (1080p), "4k" or "8k"
-	PreserveTimestamps bool // Preserve original file timestamps
+	UseAV1             bool    // Use AV1 instead of HEVC
+	Target             string  // Playback target: "" (1080p), "4k" or "8k"
+	PreserveTimestamps bool    // Preserve original file timestamps
 	MinSavings         float64 // Minimum saving (percent) required to keep an encode
 	Estimate           bool    // Estimate savings with sample encodes first
 	DropUnsupported    bool    // Drop streams MKV can't hold instead of skipping the file
@@ -40,8 +40,8 @@ func NewDefault() *Config {
 	return &Config{
 		TempDir:         "/tmp/goenc",
 		SizeThresholdMB: 500,
-		Quality:         0,        // 0 = use profile default (based on resolution)
-		Preset:          "",       // "" = use profile default
+		Quality:         0,  // 0 = use profile default (based on resolution)
+		Preset:          "", // "" = use profile default
 		Override:        false,
 		DryRun:          true, // Default to dry-run for safety
 		Delete:          false,

@@ -22,6 +22,7 @@ type Logger struct {
 }
 
 func New(level Level) *Logger {
+	log.SetOutput(os.Stdout) // keep log lines with the progress line
 	return &Logger{level: level}
 }
 

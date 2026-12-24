@@ -95,7 +95,7 @@ func run() error {
 	defer enc.Close()
 
 	// Track stats
-	var processed, replaced, discarded, skipped, failed int
+	var processed, replaced, encoded, discarded, skipped, failed int
 	var totalSaved int64
 	startTime := time.Now()
 
@@ -108,7 +108,8 @@ func run() error {
 		Override:  cfg.Override,
 	}
 
-	videoChan, errChan := scanner.ScanStream(cfg.InputPath, scanOpts)
+	videoChan, errChan, stopScan := scanner.ScanStream(cfg.InputPath, scanOpts)
+	defer stopScan()
 	fileCount := 0
 
 	for {
@@ -139,7 +140,7 @@ func run() error {
 				case "skipped":
 					skipped++
 				case "encoded":
-					replaced++
+					encoded++
 					totalSaved += result.Saved
 				}
 			}
@@ -176,6 +177,7 @@ func run() error {
 	log.Info("Summary:")
 	log.Info("  Files processed: %d", processed)
 	log.Info("  Files replaced:  %d", replaced)
+	log.Info("  Files encoded:   %d (originals kept)", encoded)
 	log.Info("  Files discarded: %d", discarded)
 	log.Info("  Files skipped:   %d", skipped)
 	log.Info("  Files failed:    %d", failed)
@@ -217,7 +219,11 @@ func parseArgs() (*config.Config, error) {
 				return nil, fmt.Errorf("--size-threshold requires a value")
 			}
 			i++
-			fmt.Sscanf(args[i], "%d", &cfg.SizeThresholdMB)
+			v, err := strconv.ParseInt(args[i], 10, 64)
+			if err != nil || v < 0 {
+				return nil, fmt.Errorf("--size-threshold must be a non-negative number of MB: %s", args[i])
+			}
+			cfg.SizeThresholdMB = v
 		case "-o", "--override":
 			cfg.Override = true
 		case "--delete":
@@ -235,7 +241,11 @@ func parseArgs() (*config.Config, error) {
 				return nil, fmt.Errorf("--quality requires a value")
 			}
 			i++
-			fmt.Sscanf(args[i], "%d", &cfg.Quality)
+			v, err := strconv.Atoi(args[i])
+			if err != nil || v <= 0 {
+				return nil, fmt.Errorf("--quality must be a positive number: %s", args[i])
+			}
+			cfg.Quality = v
 		case "--preset":
 			if i+1 >= len(args) {
 				return nil, fmt.Errorf("--preset requires a value")
@@ -262,6 +272,12 @@ func parseArgs() (*config.Config, error) {
 			cfg.IgnoreProcessed = true
 		case "--retry-failed":
 			cfg.RetryFailed = true
+		case "--temp-dir":
+			if i+1 >= len(args) {
+				return nil, fmt.Errorf("--temp-dir requires a value")
+			}
+			i++
+			cfg.TempDir = args[i]
 		case "--stats-csv":
 			if i+1 >= len(args) {
 				return nil, fmt.Errorf("--stats-csv requires a value")
@@ -317,6 +333,7 @@ func printUsage() {
 	fmt.Println("      --preserve-timestamps  Preserve original file modification times")
 	fmt.Println("      --ignore-processed     Ignore goreenc metadata (re-process success/discarded)")
 	fmt.Println("      --retry-failed         Retry files that previously failed encoding")
+	fmt.Println("      --temp-dir <dir>       Directory for temporary encode files (default: /tmp/goenc)")
 	fmt.Println("      --stats-csv <file>     Output stats to CSV file")
 	fmt.Println("      --log <file>           Log output to file (appends)")
 	fmt.Println("  -v, --verbose              Verbose logging (currently the default level)")

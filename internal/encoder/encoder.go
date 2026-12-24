@@ -2,7 +2,9 @@ package encoder
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"os/exec"
@@ -21,13 +23,13 @@ type Options struct {
 	Delete             bool
 	Override           bool
 	TempDir            string
-	IgnoreProcessed    bool // Ignore goenc_status metadata (re-process success/discarded)
-	RetryFailed        bool // Retry files that previously failed
-	UseAV1             bool // Use AV1 instead of HEVC
-	Target             Target // Playback resolution and hardware tuning (zero value = 1080p)
-	PreserveTimestamps bool // Preserve original file timestamps
-	Quality            int  // CRF override (0 = use profile default)
-	Preset             string // Preset override ("" = use profile default)
+	IgnoreProcessed    bool    // Ignore goenc_status metadata (re-process success/discarded)
+	RetryFailed        bool    // Retry files that previously failed
+	UseAV1             bool    // Use AV1 instead of HEVC
+	Target             Target  // Playback resolution and hardware tuning (zero value = 1080p)
+	PreserveTimestamps bool    // Preserve original file timestamps
+	Quality            int     // CRF override (0 = use profile default)
+	Preset             string  // Preset override ("" = use profile default)
 	MinSavings         float64 // Minimum saving (percent of original size) required to keep an encode
 	Estimate           bool    // Estimate savings with sample encodes before doing the full encode
 	DropUnsupported    bool    // Drop streams MKV can't hold instead of skipping the file
@@ -102,7 +104,7 @@ func (e *Encoder) Encode(inputPath string) (*Result, error) {
 	result.Resolution = fmt.Sprintf("%dx%d", width, height)
 
 	// Get duration
-	duration, _ := metadata.GetDuration()
+	duration, durationErr := metadata.GetDuration()
 	result.Duration = duration
 
 	// Get stream counts
@@ -250,6 +252,13 @@ func (e *Encoder) Encode(inputPath string) (*Result, error) {
 		e.log.Info("  Profile: %s (%s)", profile.String(), codecName)
 	}
 
+	// The output is verified against the source duration, so refuse up front
+	// rather than after a multi-hour encode
+	if durationErr != nil || duration <= 0 {
+		result.Error = fmt.Errorf("source duration unknown, cannot verify an encode")
+		return result, result.Error
+	}
+
 	// Create temp directory
 	runDir, err := e.tempRunDir()
 	if err != nil {
@@ -360,7 +369,9 @@ func (e *Encoder) Encode(inputPath string) (*Result, error) {
 
 	// Calculate savings
 	result.Saved = result.OriginalSize - result.EncodedSize
-	result.SavedPercent = (float64(result.Saved) / float64(result.OriginalSize)) * 100
+	if result.OriginalSize > 0 {
+		result.SavedPercent = (float64(result.Saved) / float64(result.OriginalSize)) * 100
+	}
 
 	// Log result
 	if result.Saved > 0 {
@@ -611,6 +622,8 @@ func (e *Encoder) runFFmpeg(cmd *exec.Cmd, totalFrames int) error {
 	var stderrOutput strings.Builder
 	progress := &progressData{} // per-encode state, not shared
 	scanner := bufio.NewScanner(stderr)
+	scanner.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	scanner.Split(scanLinesCR)
 	for scanner.Scan() {
 		line := scanner.Text()
 		stderrOutput.WriteString(line + "\n")
@@ -640,6 +653,10 @@ func (e *Encoder) runFFmpeg(cmd *exec.Cmd, totalFrames int) error {
 		}
 	}
 
+	// If the scanner gave up early (over-long line), keep draining stderr so
+	// ffmpeg can't block on a full pipe
+	io.Copy(io.Discard, stderr)
+
 	// Wait for command to complete
 	if err := cmd.Wait(); err != nil {
 		// Log full ffmpeg output on error
@@ -660,6 +677,22 @@ func (e *Encoder) runFFmpeg(cmd *exec.Cmd, totalFrames int) error {
 	}
 
 	return nil
+}
+
+// scanLinesCR is bufio.ScanLines that also treats a lone '\r' as a line break,
+// since ffmpeg separates its stats updates with '\r'
+func scanLinesCR(data []byte, atEOF bool) (advance int, token []byte, err error) {
+	if i := bytes.IndexAny(data, "\r\n"); i >= 0 {
+		adv := i + 1
+		if data[i] == '\r' && adv < len(data) && data[adv] == '\n' {
+			adv++
+		}
+		return adv, data[:i], nil
+	}
+	if atEOF && len(data) > 0 {
+		return len(data), data, nil
+	}
+	return 0, nil, nil
 }
 
 // Close removes this run's temp directory

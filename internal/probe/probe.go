@@ -26,35 +26,35 @@ type Format struct {
 
 // Stream represents a single stream (video, audio, subtitle, etc.)
 type Stream struct {
-	Index              int               `json:"index"`
-	CodecName          string            `json:"codec_name"`
-	CodecLongName      string            `json:"codec_long_name"`
-	CodecTagString     string            `json:"codec_tag_string"`
-	CodecType          string            `json:"codec_type"`
-	Width              int               `json:"width"`
-	Height             int               `json:"height"`
-	PixFmt             string            `json:"pix_fmt"`
-	ColorPrimaries     string            `json:"color_primaries"`
-	ColorTransfer      string            `json:"color_transfer"`
-	ColorSpace         string            `json:"color_space"`
-	Profile            string            `json:"profile"`
-	Channels           int               `json:"channels"`
-	ChannelLayout      string            `json:"channel_layout"`
-	SampleRate         string            `json:"sample_rate"`
-	BitRate            string            `json:"bit_rate"`
-	BitsPerRawSample   string            `json:"bits_per_raw_sample"`
-	AvgFrameRate       string            `json:"avg_frame_rate"`
-	Duration           string            `json:"duration"`
-	NbFrames           string            `json:"nb_frames"`
-	Tags               map[string]string `json:"tags"`
-	Disposition        map[string]int    `json:"disposition"`
-	SideDataList       []SideData        `json:"side_data_list"`
+	Index            int               `json:"index"`
+	CodecName        string            `json:"codec_name"`
+	CodecLongName    string            `json:"codec_long_name"`
+	CodecTagString   string            `json:"codec_tag_string"`
+	CodecType        string            `json:"codec_type"`
+	Width            int               `json:"width"`
+	Height           int               `json:"height"`
+	PixFmt           string            `json:"pix_fmt"`
+	ColorPrimaries   string            `json:"color_primaries"`
+	ColorTransfer    string            `json:"color_transfer"`
+	ColorSpace       string            `json:"color_space"`
+	Profile          string            `json:"profile"`
+	Channels         int               `json:"channels"`
+	ChannelLayout    string            `json:"channel_layout"`
+	SampleRate       string            `json:"sample_rate"`
+	BitRate          string            `json:"bit_rate"`
+	BitsPerRawSample string            `json:"bits_per_raw_sample"`
+	AvgFrameRate     string            `json:"avg_frame_rate"`
+	Duration         string            `json:"duration"`
+	NbFrames         string            `json:"nb_frames"`
+	Tags             map[string]string `json:"tags"`
+	Disposition      map[string]int    `json:"disposition"`
+	SideDataList     []SideData        `json:"side_data_list"`
 }
 
 // SideData is a stream side data entry. Only the fields goenc needs are decoded.
 type SideData struct {
-	Type      string `json:"side_data_type"`
-	DVProfile int    `json:"dv_profile"`
+	Type         string `json:"side_data_type"`
+	DVProfile    int    `json:"dv_profile"`
 	Stereo3DType any    `json:"type"` // "any": other side data kinds may use a non-string "type"
 }
 
@@ -285,7 +285,7 @@ func LeadingTimestamps(filePath string, window float64) (map[int]float64, error)
 
 // highBitDepthPixFmt matches pixel formats with more than 8 bits per component,
 // e.g. yuv420p10le, yuv444p12be, gbrp16le, p010le
-var highBitDepthPixFmt = regexp.MustCompile(`(p(9|10|12|14|16)(le|be)?|p0(10|12|16)(le|be)?)$`)
+var highBitDepthPixFmt = regexp.MustCompile(`(p(9|10|12|14|16)(le|be)?|p0(10|12|16)(le|be)?|^gray(9|10|12|14|16)(le|be)?|^nv(20|24)(le|be)?)$`)
 
 // IsHighBitDepth reports whether the first video stream has more than 8 bits
 // per component. HDR (PQ/HLG) always counts as high bit depth.
@@ -413,12 +413,12 @@ func (m *Metadata) GetStreamCounts() (video, audio, subtitle, other int) {
 type GoencStatus string
 
 const (
-	StatusSuccess   GoencStatus = "success"   // Successfully encoded and replaced
-	StatusDiscarded GoencStatus = "discarded" // HEVC encode gave no worthwhile saving, discarded
+	StatusSuccess      GoencStatus = "success"       // Successfully encoded and replaced
+	StatusDiscarded    GoencStatus = "discarded"     // HEVC encode gave no worthwhile saving, discarded
 	StatusDiscardedAV1 GoencStatus = "discarded-av1" // AV1 encode gave no worthwhile saving, discarded
-	StatusFailed    GoencStatus = "failed"    // Encoding failed with error
-	StatusSkipped3D GoencStatus = "skipped-3d" // 3D video, never re-encoded
-	StatusNone      GoencStatus = ""          // Never processed by goenc
+	StatusFailed       GoencStatus = "failed"        // Encoding failed with error
+	StatusSkipped3D    GoencStatus = "skipped-3d"    // 3D video, never re-encoded
+	StatusNone         GoencStatus = ""              // Never processed by goenc
 )
 
 // HasStatus reports whether a recorded status includes want. A status can hold

@@ -27,7 +27,7 @@ type plannedStream struct {
 
 // streamPlan describes how every input stream ends up in the MKV output
 type streamPlan struct {
-	Mapped      []plannedStream // mapped in source order; output index = slice index
+	Mapped      []plannedStream // non-cover-art streams, in source order (the merge step writes video first)
 	CoverArt    []probe.Stream  // re-added as MKV attachments
 	Unsupported []probe.Stream  // can't be stored in MKV at all
 }

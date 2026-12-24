@@ -4,9 +4,9 @@ import "fmt"
 
 // Profile represents an encoding profile based on resolution
 type Profile struct {
-	Name      string
-	CRF       int
-	Preset    string
+	Name   string
+	CRF    int
+	Preset string
 	// X265Params must all be key=value: ffmpeg mis-parses bare flags like
 	// "no-sao", silently dropping that param and the one after it
 	X265Params []string

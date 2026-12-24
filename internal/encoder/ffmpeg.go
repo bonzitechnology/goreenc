@@ -17,6 +17,7 @@ import (
 func BuildVideoOnlyCommand(inputPath, videoPath string, metadata *probe.Metadata, plan *streamPlan, profile Profile, useAV1 bool, target Target) *exec.Cmd {
 	args := []string{
 		"-hide_banner",
+		"-nostats",
 		"-progress", "pipe:2",
 		"-i", inputPath,
 	}
@@ -60,6 +61,7 @@ func BuildVideoOnlyCommand(inputPath, videoPath string, metadata *probe.Metadata
 func BuildMergeCommand(inputPath, videoPath, outputPath string, metadata *probe.Metadata, plan *streamPlan, pics []probe.AttachedPic) *exec.Cmd {
 	args := []string{
 		"-hide_banner",
+		"-nostats",
 		"-progress", "pipe:2",
 		"-i", videoPath,
 		"-i", inputPath,

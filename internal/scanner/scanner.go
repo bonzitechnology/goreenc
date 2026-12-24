@@ -1,17 +1,19 @@
 package scanner
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // ScanOptions holds configuration for the scanner
 type ScanOptions struct {
-	MinSizeMB  int64
-	Override   bool // Re-encode files already in HEVC
+	MinSizeMB int64
+	Override  bool // Re-encode files already in HEVC
 }
 
 // VideoFile represents a discovered video file
@@ -26,7 +28,7 @@ func Scan(rootPath string, opts ScanOptions) ([]VideoFile, error) {
 
 	err := filepath.Walk(rootPath, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
-			return err
+			return walkError(rootPath, path, info, err)
 		}
 
 		// Skip directories
@@ -61,7 +63,12 @@ func Scan(rootPath string, opts ScanOptions) ([]VideoFile, error) {
 }
 
 // ScanStream walks a directory tree and sends video files to a channel as they're found
-func ScanStream(rootPath string, opts ScanOptions) (<-chan VideoFile, <-chan error) {
+// The returned stop function ends the scan early and must be called when the
+// caller is done, so the walking goroutine doesn't block forever.
+func ScanStream(rootPath string, opts ScanOptions) (<-chan VideoFile, <-chan error, func()) {
+	done := make(chan struct{})
+	var once sync.Once
+	stop := func() { once.Do(func() { close(done) }) }
 	videos := make(chan VideoFile)
 	errs := make(chan error, 1)
 
@@ -71,7 +78,7 @@ func ScanStream(rootPath string, opts ScanOptions) (<-chan VideoFile, <-chan err
 
 		err := filepath.Walk(rootPath, func(path string, info os.FileInfo, err error) error {
 			if err != nil {
-				return err
+				return walkError(rootPath, path, info, err)
 			}
 
 			// Skip directories
@@ -96,20 +103,37 @@ func ScanStream(rootPath string, opts ScanOptions) (<-chan VideoFile, <-chan err
 			}
 
 			// Send to channel
-			videos <- VideoFile{
-				Path: path,
-				Size: info.Size(),
+			select {
+			case videos <- VideoFile{Path: path, Size: info.Size()}:
+			case <-done:
+				return errScanStopped
 			}
 
 			return nil
 		})
 
-		if err != nil {
+		if err != nil && !errors.Is(err, errScanStopped) {
 			errs <- fmt.Errorf("failed to scan directory: %w", err)
 		}
 	}()
 
-	return videos, errs
+	return videos, errs, stop
+}
+
+var errScanStopped = errors.New("scan stopped")
+
+// walkError decides what a walk error means. A problem with the root itself is
+// fatal. Anything deeper (an unreadable directory or file) is reported and
+// skipped so the rest of the tree is still processed.
+func walkError(rootPath, path string, info os.FileInfo, err error) error {
+	if path == rootPath {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "Warning: skipping %s: %v\n", path, err)
+	if info != nil && info.IsDir() {
+		return filepath.SkipDir
+	}
+	return nil
 }
 
 // isVideoFile checks if a file is a video using the 'file' command
