@@ -1,3 +1,5 @@
+[![Support me on Ko-fi](https://storage.ko-fi.com/cdn/kofi3.png?v=3)](https://ko-fi.com/F4R628CDZE)
+
 # goreenc
 
 A Go-based video reencoder that converts videos to HEVC (H.265) or AV1 while keeping every audio, subtitle and attachment stream, plus chapters and metadata. Only replaces files when encoding saves space.
